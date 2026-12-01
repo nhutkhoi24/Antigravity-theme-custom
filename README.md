@@ -48,18 +48,18 @@ cd Antigravity-theme-custom
 Checks the detected IDE path, `workbench.html` patch, and SHA-256 checksum without modifying any files:
 
 ```bash
-node manage-ide-wallpapers.cjs verify
+node manage-theme.cjs verify
 ```
 
 ### 3. Install into Antigravity IDE
 
 ```bash
-node manage-ide-wallpapers.cjs install
+node manage-theme.cjs install
 ```
 
 > **Custom install location?** Pass the path as an argument or set `ANTIGRAVITY_IDE_PATH`:
 > ```bash
-> node manage-ide-wallpapers.cjs install "C:\Path\To\Antigravity IDE"
+> node manage-theme.cjs install "C:\Path\To\Antigravity IDE"
 > ```
 
 ### 4. Restart Antigravity IDE
@@ -83,17 +83,17 @@ Restart the IDE (or run **`Developer: Reload Window`** from the Command Palette)
 
 | Command | Description |
 | :--- | :--- |
-| `node manage-ide-wallpapers.cjs status` | Check Antigravity IDE version, path, and install status |
-| `node manage-ide-wallpapers.cjs verify` | Dry-run patch & SHA-256 checksum verification (no changes made) |
-| `node manage-ide-wallpapers.cjs install` | Install script and back up `workbench.html` & `product.json` |
-| `node manage-ide-wallpapers.cjs uninstall` | Restore original Antigravity IDE files and remove backups |
+| `node manage-theme.cjs status` | Check Antigravity IDE version, path, and install status |
+| `node manage-theme.cjs verify` | Dry-run patch & SHA-256 checksum verification (no changes made) |
+| `node manage-theme.cjs install` | Install script and back up `workbench.html` & `product.json` |
+| `node manage-theme.cjs uninstall` | Restore original Antigravity IDE files and remove backups |
 
 ---
 
 ## 🔐 Privacy & Safety
 
 - **Zero network requests:** All media (`blob:`) and preferences (`localStorage`) stay strictly on your machine.
-- **Reversible:** `install` creates `.ascii-wallpapers.backup` copies of `workbench.html` and `product.json` before patching.
+- **Reversible:** `install` creates `.custom-theme.backup` copies of `workbench.html` and `product.json` before patching.
 - **Clean uninstall:** Running `uninstall` (or `restore`) puts the original files back and deletes the injected script.
 
 ---
@@ -101,7 +101,7 @@ Restart the IDE (or run **`Developer: Reload Window`** from the Command Palette)
 ## 🧹 Uninstall
 
 ```bash
-node manage-ide-wallpapers.cjs uninstall
+node manage-theme.cjs uninstall
 ```
 
 Restart Antigravity IDE to return to the stock appearance.

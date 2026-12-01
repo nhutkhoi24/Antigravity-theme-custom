@@ -5,11 +5,16 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const START_TAG = '<!-- ascii-wallpapers-ide:start -->';
-const END_TAG = '<!-- ascii-wallpapers-ide:end -->';
+const START_TAG = '<!-- custom-video-bg:start -->';
+const END_TAG = '<!-- custom-video-bg:end -->';
+const LEGACY_TAGS = [
+  ['<!-- ascii-wallpapers-ide:start -->', '<!-- ascii-wallpapers-ide:end -->']
+];
 const CHECKSUM_KEY = 'vs/code/electron-browser/workbench/workbench.html';
-const JS_FILES = ['ascii-wallpapers-ide.js'];
-const OBSOLETE_FILES = ['wallpaper-scenes.js'];
+const JS_FILES = ['video-background.js'];
+const OBSOLETE_FILES = ['wallpaper-scenes.js', 'ascii-wallpapers-ide.js'];
+const BACKUP_SUFFIX = '.custom-theme.backup';
+const LEGACY_BACKUP_SUFFIX = '.ascii-wallpapers.backup';
 
 function sha256Base64(buf) {
   return crypto.createHash('sha256').update(buf).digest('base64').replace(/=+$/, '');
@@ -55,30 +60,31 @@ function loadInfo(appDir) {
   const wbDir = path.join(appDir, 'out', 'vs', 'code', 'electron-browser', 'workbench');
   const wbPath = path.join(wbDir, 'workbench.html');
   const wbHtml = fs.readFileSync(wbPath, 'utf8');
-  const installed = wbHtml.includes(START_TAG);
+  const installed = wbHtml.includes(START_TAG) || LEGACY_TAGS.some(([s]) => wbHtml.includes(s));
   return { appDir, pkg, product, productPath, wbDir, wbPath, wbHtml, installed };
 }
 
-function patchHtml(html) {
-  if (html.includes(START_TAG)) {
-    const re = new RegExp(`\\r?\\n?\\s*${START_TAG}[\\s\\S]*?${END_TAG}`, 'g');
+function stripHtml(html) {
+  for (const [s, e] of [[START_TAG, END_TAG], ...LEGACY_TAGS]) {
+    const re = new RegExp(`\\r?\\n?\\s*${s}[\\s\\S]*?${e}`, 'g');
     html = html.replace(re, '');
   }
+  return html;
+}
+
+function patchHtml(html) {
+  html = stripHtml(html);
+  const scripts = JS_FILES.map(f => `\t<script src="./${f}"></script>`);
   const snippet = [
     '',
     `\t${START_TAG}`,
-    `\t<script src="./ascii-wallpapers-ide.js"></script>`,
+    ...scripts,
     `\t${END_TAG}`
   ].join('\n');
   if (!/<\/body>/i.test(html)) {
     throw new Error('Could not find </body> in workbench.html');
   }
   return html.replace(/<\/body>/i, snippet + '\n</body>');
-}
-
-function stripHtml(html) {
-  const re = new RegExp(`\\r?\\n?\\t*${START_TAG}[\\s\\S]*?${END_TAG}`, 'g');
-  return html.replace(re, '');
 }
 
 function updateProductChecksum(productPath, newHtmlBuf) {
@@ -105,7 +111,7 @@ function main() {
   const name = info.pkg.name || 'Antigravity IDE';
 
   if (action === 'status') {
-    console.log(`${name} ${ver}: ${info.installed ? 'wallpapers installed' : 'wallpapers not installed'}.`);
+    console.log(`${name} ${ver}: ${info.installed ? 'custom video background installed' : 'custom video background not installed'}.`);
     console.log(`Path: ${appDir}`);
     return;
   }
@@ -121,13 +127,21 @@ function main() {
     return;
   }
 
+  function findBackup(filePath) {
+    for (const suffix of [BACKUP_SUFFIX, LEGACY_BACKUP_SUFFIX]) {
+      const candidate = filePath + suffix;
+      if (fs.existsSync(candidate)) return candidate;
+    }
+    return null;
+  }
+
   if (action === 'install') {
-    const wbBackup = info.wbPath + '.ascii-wallpapers.backup';
-    const prodBackup = info.productPath + '.ascii-wallpapers.backup';
+    const wbBackup = info.wbPath + BACKUP_SUFFIX;
+    const prodBackup = info.productPath + BACKUP_SUFFIX;
 
     if (!info.installed) {
-      if (!fs.existsSync(wbBackup)) fs.copyFileSync(info.wbPath, wbBackup);
-      if (fs.existsSync(info.productPath) && !fs.existsSync(prodBackup)) {
+      if (!findBackup(info.wbPath)) fs.copyFileSync(info.wbPath, wbBackup);
+      if (fs.existsSync(info.productPath) && !findBackup(info.productPath)) {
         fs.copyFileSync(info.productPath, prodBackup);
       }
     }
@@ -153,10 +167,10 @@ function main() {
   }
 
   if (action === 'uninstall' || action === 'restore') {
-    const wbBackup = info.wbPath + '.ascii-wallpapers.backup';
-    const prodBackup = info.productPath + '.ascii-wallpapers.backup';
+    const wbBackup = findBackup(info.wbPath);
+    const prodBackup = findBackup(info.productPath);
 
-    if (fs.existsSync(wbBackup)) {
+    if (wbBackup) {
       fs.copyFileSync(wbBackup, info.wbPath);
       fs.unlinkSync(wbBackup);
     } else if (info.installed) {
@@ -166,12 +180,12 @@ function main() {
       updateProductChecksum(info.productPath, buf);
     }
 
-    if (fs.existsSync(prodBackup)) {
+    if (prodBackup) {
       fs.copyFileSync(prodBackup, info.productPath);
       fs.unlinkSync(prodBackup);
     }
 
-    for (const f of JS_FILES) {
+    for (const f of [...JS_FILES, ...OBSOLETE_FILES]) {
       const target = path.join(info.wbDir, f);
       if (fs.existsSync(target)) fs.unlinkSync(target);
     }
