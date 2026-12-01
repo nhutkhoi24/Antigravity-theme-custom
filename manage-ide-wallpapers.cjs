@@ -146,9 +146,9 @@ function main() {
     fs.writeFileSync(info.wbPath, buf);
     const checksumUpdated = updateProductChecksum(info.productPath, buf);
 
-    console.log(`Installed ASCII Wallpapers for ${name} ${ver}.`);
+    console.log(`Installed Video Background for ${name} ${ver}.`);
     if (checksumUpdated) console.log('Updated product.json checksum.');
-    console.log('Restart Antigravity IDE and press Ctrl+Alt+W (or click Themes in the top-right) to open the picker.');
+    console.log('Restart Antigravity IDE and click "Video BG" in the top-right (or press Ctrl+Alt+W) to open settings.');
     return;
   }
 
