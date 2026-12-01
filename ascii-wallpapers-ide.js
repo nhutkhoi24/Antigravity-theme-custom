@@ -48,7 +48,7 @@
   }
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let prefs = { enabled: true, intensity: 100, paused: reduced.matches, recolor: true };
+  let prefs = { enabled: true, intensity: 100, paused: false, recolor: true };
   let alive = true, suspended = false, open = false;
   let shell, videoEl, videoUrl = '', videoName = '';
   let host, shadow, style, triggerStyle, triggerBtn, observer, resizeObserver;
@@ -59,7 +59,7 @@
     return {
       enabled: p?.enabled !== false,
       intensity: Number.isFinite(p?.intensity) ? Math.min(100, Math.max(15, p.intensity)) : 100,
-      paused: typeof p?.paused === 'boolean' ? p.paused : reduced.matches,
+      paused: false,
       recolor: p?.recolor !== false
     };
   }
@@ -442,9 +442,16 @@
     appearance(active);
 
     if (videoEl) {
+      videoEl.muted = true;
+      videoEl.loop = true;
+      videoEl.autoplay = true;
+      videoEl.playsInline = true;
       videoEl.hidden = !active;
       if (active) {
-        if (videoEl.getAttribute('src') !== videoUrl) videoEl.src = videoUrl;
+        if (videoEl.getAttribute('src') !== videoUrl) {
+          videoEl.src = videoUrl;
+          videoEl.load();
+        }
         videoEl.style.opacity = String(0.2 + 0.8 * prefs.intensity / 100);
         if (prefs.paused || document.hidden) videoEl.pause();
         else videoEl.play().catch(() => {});
@@ -489,8 +496,20 @@
       resizeRaf = 0;
       videoEl?.remove();
       shell = target;
-      videoEl = make('video', { id: 'agy-custom-video', 'aria-hidden': 'true', autoplay: '', loop: '', muted: '', playsinline: '', hidden: '' });
+      videoEl = make('video', { id: 'agy-custom-video', 'aria-hidden': 'true', autoplay: '', loop: '', muted: '', playsinline: '', preload: 'auto', hidden: '' });
+      videoEl.muted = true;
+      videoEl.loop = true;
+      videoEl.autoplay = true;
+      videoEl.playsInline = true;
       Object.assign(videoEl.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', objectFit: 'cover', zIndex: '0', pointerEvents: 'none', background: '#000' });
+      const ensurePlay = () => {
+        if (alive && !suspended && videoUrl && prefs.enabled && !prefs.paused && !document.hidden && videoEl.paused) {
+          videoEl.muted = true;
+          videoEl.play().catch(() => {});
+        }
+      };
+      videoEl.onloadeddata = ensurePlay;
+      videoEl.oncanplay = ensurePlay;
       videoEl.onerror = () => {
         const err = shadow?.querySelector('.save-error');
         if (err) { err.textContent = 'Video format not supported by Electron (use MP4 H.264 or WebM).'; err.hidden = false; }
@@ -553,13 +572,16 @@
     });
     observer.observe(document.body, { childList: true, subtree: true });
     listen(window, 'resize', syncLayout);
+    listen(window, 'focus', () => {
+      if (videoEl && !videoEl.hidden && prefs.enabled && !prefs.paused && videoEl.paused) {
+        videoEl.muted = true;
+        videoEl.play().catch(() => {});
+      }
+    });
     listen(document, 'visibilitychange', () => {
       if (!videoEl || videoEl.hidden) return;
       if (document.hidden || prefs.paused) videoEl.pause();
-      else videoEl.play().catch(() => {});
-    });
-    listen(reduced, 'change', () => {
-      if (reduced.matches) { prefs.paused = true; apply(); save(); }
+      else { videoEl.muted = true; videoEl.play().catch(() => {}); }
     });
   }
 
